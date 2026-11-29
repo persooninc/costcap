@@ -1,0 +1,530 @@
+{
+  "checkedAt": "2026-11-29T04:46:07.891Z",
+  "command": "npm run acceptance:runaway",
+  "provider": "local fake OpenAI",
+  "paidCalls": 0,
+  "results": [
+    {
+      "scenario": "cap",
+      "upstreamCalls": 1,
+      "blockedReason": "budget_exceeded",
+      "scope": "run",
+      "statuses": [
+        "200",
+        "429"
+      ],
+      "receiptCount": 2,
+      "reportedCost": 0.15,
+      "unknownCostCount": 0,
+      "receipts": [
+        {
+          "id": "f4eb3217-ed49-4c5e-88e9-ddc4ad99054d",
+          "ts": "2026-11-29T04:46:02.754Z",
+          "run_id": "3fa34cdd-89d0-44cf-9c7f-ee0c405fe219",
+          "provider": "openai",
+          "path": "/v1/chat/completions",
+          "status": 200,
+          "blocked": false,
+          "model": "gpt-4o-mini",
+          "cost_usd": 0.15,
+          "input_tokens": 1000000,
+          "output_tokens": 0,
+          "cached_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "cache_write_1h_input_tokens": 0,
+          "pricing_tier": "standard",
+          "table_version": "2026-11-17.3",
+          "table_sha256": "9577dd0801fc0def3086a14ee7d02e72343c4c859c976f2ae4d69b30c618ca4e",
+          "fallback": false,
+          "cost_source": "table"
+        },
+        {
+          "id": "64767fae-0a99-4ca5-9896-291aae41d00b",
+          "ts": "2026-11-29T04:46:02.780Z",
+          "run_id": "3fa34cdd-89d0-44cf-9c7f-ee0c405fe219",
+          "provider": "openai",
+          "path": "/v1/chat/completions",
+          "blocked": true,
+          "reason": "budget_exceeded",
+          "cost_usd": 0,
+          "scope": "run",
+          "cap": 0.1,
+          "spent": 0.15
+        }
+      ],
+      "warnings": [
+        {
+          "ts": "2026-11-29T04:46:02.758Z",
+          "event": "cap_warning",
+          "scope": "run",
+          "fraction": 0.8,
+          "cap": 0.1,
+          "spent_usd": 0.15,
+          "period": "3fa34cdd-89d0-44cf-9c7f-ee0c405fe219",
+          "run_id": "3fa34cdd-89d0-44cf-9c7f-ee0c405fe219",
+          "agent_id": null,
+          "lower_bound": false
+        }
+      ],
+      "stderr": "costcap: warning: run spend $0.1500 is 80% of $0.1 cap (run 3fa34cdd-89d0-44cf-9c7f-ee0c405fe219)\ncostcap: run spend $0.1500 of $0.1 cap\ncostcap: run 3fa34cdd-89d0-44cf-9c7f-ee0c405fe219 calls=1 rejected=0 refused=1 models=1 cost=$0.1500 stopped_by=budget_exceeded:run\n"
+    },
+    {
+      "scenario": "retry-spiral",
+      "upstreamCalls": 5,
+      "blockedReason": "spiral_detected",
+      "scope": null,
+      "statuses": [
+        "200",
+        "200",
+        "200",
+        "200",
+        "200",
+        "429"
+      ],
+      "receiptCount": 6,
+      "reportedCost": 0.75,
+      "unknownCostCount": 0,
+      "receipts": [
+        {
+          "id": "e715a1bb-3f74-44e0-8cac-723bf242e64a",
+          "ts": "2026-11-29T04:46:03.572Z",
+          "run_id": "11e44d09-0b6c-4a97-b0fc-ed54cd59c368",
+          "provider": "openai",
+          "path": "/v1/chat/completions",
+          "status": 200,
+          "blocked": false,
+          "model": "gpt-4o-mini",
+          "cost_usd": 0.15,
+          "input_tokens": 1000000,
+          "output_tokens": 0,
+          "cached_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "cache_write_1h_input_tokens": 0,
+          "pricing_tier": "standard",
+          "table_version": "2026-11-17.3",
+          "table_sha256": "9577dd0801fc0def3086a14ee7d02e72343c4c859c976f2ae4d69b30c618ca4e",
+          "fallback": false,
+          "cost_source": "table"
+        },
+        {
+          "id": "6d55b837-8a30-4639-b195-076428a8d87f",
+          "ts": "2026-11-29T04:46:03.604Z",
+          "run_id": "11e44d09-0b6c-4a97-b0fc-ed54cd59c368",
+          "provider": "openai",
+          "path": "/v1/chat/completions",
+          "status": 200,
+          "blocked": false,
+          "model": "gpt-4o-mini",
+          "cost_usd": 0.15,
+          "input_tokens": 1000000,
+          "output_tokens": 0,
+          "cached_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "cache_write_1h_input_tokens": 0,
+          "pricing_tier": "standard",
+          "table_version": "2026-11-17.3",
+          "table_sha256": "9577dd0801fc0def3086a14ee7d02e72343c4c859c976f2ae4d69b30c618ca4e",
+          "fallback": false,
+          "cost_source": "table"
+        },
+        {
+          "id": "4336162c-b383-464b-b78a-c08f75f1b1d9",
+          "ts": "2026-11-29T04:46:03.633Z",
+          "run_id": "11e44d09-0b6c-4a97-b0fc-ed54cd59c368",
+          "provider": "openai",
+          "path": "/v1/chat/completions",
+          "status": 200,
+          "blocked": false,
+          "model": "gpt-4o-mini",
+          "cost_usd": 0.15,
+          "input_tokens": 1000000,
+          "output_tokens": 0,
+          "cached_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "cache_write_1h_input_tokens": 0,
+          "pricing_tier": "standard",
+          "table_version": "2026-11-17.3",
+          "table_sha256": "9577dd0801fc0def3086a14ee7d02e72343c4c859c976f2ae4d69b30c618ca4e",
+          "fallback": false,
+          "cost_source": "table"
+        },
+        {
+          "id": "dd32d73b-0b41-4760-840a-477ea72b0e36",
+          "ts": "2026-11-29T04:46:03.663Z",
+          "run_id": "11e44d09-0b6c-4a97-b0fc-ed54cd59c368",
+          "provider": "openai",
+          "path": "/v1/chat/completions",
+          "status": 200,
+          "blocked": false,
+          "model": "gpt-4o-mini",
+          "cost_usd": 0.15,
+          "input_tokens": 1000000,
+          "output_tokens": 0,
+          "cached_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "cache_write_1h_input_tokens": 0,
+          "pricing_tier": "standard",
+          "table_version": "2026-11-17.3",
+          "table_sha256": "9577dd0801fc0def3086a14ee7d02e72343c4c859c976f2ae4d69b30c618ca4e",
+          "fallback": false,
+          "cost_source": "table"
+        },
+        {
+          "id": "4628bd05-ce64-48c0-9ee2-99a9096c0ed0",
+          "ts": "2026-11-29T04:46:03.678Z",
+          "run_id": "11e44d09-0b6c-4a97-b0fc-ed54cd59c368",
+          "provider": "openai",
+          "path": "/v1/chat/completions",
+          "status": 200,
+          "blocked": false,
+          "model": "gpt-4o-mini",
+          "cost_usd": 0.15,
+          "input_tokens": 1000000,
+          "output_tokens": 0,
+          "cached_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "cache_write_1h_input_tokens": 0,
+          "pricing_tier": "standard",
+          "table_version": "2026-11-17.3",
+          "table_sha256": "9577dd0801fc0def3086a14ee7d02e72343c4c859c976f2ae4d69b30c618ca4e",
+          "fallback": false,
+          "cost_source": "table"
+        },
+        {
+          "id": "9a36df02-2f1e-462d-892e-18d07f139f8f",
+          "ts": "2026-11-29T04:46:03.683Z",
+          "run_id": "11e44d09-0b6c-4a97-b0fc-ed54cd59c368",
+          "provider": "openai",
+          "path": "/v1/chat/completions",
+          "blocked": true,
+          "reason": "spiral_detected",
+          "cost_usd": 0,
+          "fingerprint": "797ee168e974fddc",
+          "count": 6,
+          "windowMs": 60000
+        }
+      ],
+      "warnings": [],
+      "stderr": "costcap: run spend $0.7500\ncostcap: run 11e44d09-0b6c-4a97-b0fc-ed54cd59c368 calls=5 rejected=0 refused=1 models=1 cost=$0.7500 stopped_by=breaker_open\n"
+    },
+    {
+      "scenario": "steps",
+      "upstreamCalls": 3,
+      "blockedReason": "step_budget",
+      "scope": null,
+      "statuses": [
+        "200",
+        "200",
+        "200",
+        "429"
+      ],
+      "receiptCount": 4,
+      "reportedCost": 0.45,
+      "unknownCostCount": 0,
+      "receipts": [
+        {
+          "id": "dfe85781-8b7d-412f-9301-5b26c6dff818",
+          "ts": "2026-11-29T04:46:04.418Z",
+          "run_id": "87efaae2-4c99-4482-8786-7e9146bd2f9c",
+          "provider": "openai",
+          "path": "/v1/chat/completions",
+          "status": 200,
+          "blocked": false,
+          "model": "gpt-4o-mini",
+          "cost_usd": 0.15,
+          "input_tokens": 1000000,
+          "output_tokens": 0,
+          "cached_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "cache_write_1h_input_tokens": 0,
+          "pricing_tier": "standard",
+          "table_version": "2026-11-17.3",
+          "table_sha256": "9577dd0801fc0def3086a14ee7d02e72343c4c859c976f2ae4d69b30c618ca4e",
+          "fallback": false,
+          "cost_source": "table"
+        },
+        {
+          "id": "fece325c-bedc-42c3-9ed1-2106f088cc97",
+          "ts": "2026-11-29T04:46:04.454Z",
+          "run_id": "87efaae2-4c99-4482-8786-7e9146bd2f9c",
+          "provider": "openai",
+          "path": "/v1/chat/completions",
+          "status": 200,
+          "blocked": false,
+          "model": "gpt-4o-mini",
+          "cost_usd": 0.15,
+          "input_tokens": 1000000,
+          "output_tokens": 0,
+          "cached_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "cache_write_1h_input_tokens": 0,
+          "pricing_tier": "standard",
+          "table_version": "2026-11-17.3",
+          "table_sha256": "9577dd0801fc0def3086a14ee7d02e72343c4c859c976f2ae4d69b30c618ca4e",
+          "fallback": false,
+          "cost_source": "table"
+        },
+        {
+          "id": "b6856134-6f12-4edb-b91f-b1a56197e020",
+          "ts": "2026-11-29T04:46:04.473Z",
+          "run_id": "87efaae2-4c99-4482-8786-7e9146bd2f9c",
+          "provider": "openai",
+          "path": "/v1/chat/completions",
+          "status": 200,
+          "blocked": false,
+          "model": "gpt-4o-mini",
+          "cost_usd": 0.15,
+          "input_tokens": 1000000,
+          "output_tokens": 0,
+          "cached_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "cache_write_1h_input_tokens": 0,
+          "pricing_tier": "standard",
+          "table_version": "2026-11-17.3",
+          "table_sha256": "9577dd0801fc0def3086a14ee7d02e72343c4c859c976f2ae4d69b30c618ca4e",
+          "fallback": false,
+          "cost_source": "table"
+        },
+        {
+          "id": "edb5e402-f19c-4484-bf7e-dd02b71b486c",
+          "ts": "2026-11-29T04:46:04.481Z",
+          "run_id": "87efaae2-4c99-4482-8786-7e9146bd2f9c",
+          "provider": "openai",
+          "path": "/v1/chat/completions",
+          "blocked": true,
+          "reason": "step_budget",
+          "cost_usd": 0,
+          "steps": 3,
+          "max_steps": 3
+        }
+      ],
+      "warnings": [],
+      "stderr": "costcap: run spend $0.4500\ncostcap: run 87efaae2-4c99-4482-8786-7e9146bd2f9c calls=3 rejected=0 refused=1 models=1 cost=$0.4500 stopped_by=breaker_open\n"
+    },
+    {
+      "scenario": "day-cap",
+      "upstreamCalls": 0,
+      "blockedReason": "budget_exceeded",
+      "scope": "day",
+      "statuses": [
+        "429"
+      ],
+      "receiptCount": 2,
+      "reportedCost": 1,
+      "unknownCostCount": 0,
+      "receipts": [
+        {
+          "id": "seed-day",
+          "ts": "2026-11-29T04:46:04.642Z",
+          "cost_usd": 1,
+          "model": "gpt-4o-mini"
+        },
+        {
+          "id": "1c135119-0ae8-4b2e-91de-ddd04ffdc3b2",
+          "ts": "2026-11-29T04:46:05.133Z",
+          "run_id": "6e7c0e6d-4125-4054-87b3-d578a2049d6e",
+          "provider": "openai",
+          "path": "/v1/chat/completions",
+          "blocked": true,
+          "reason": "budget_exceeded",
+          "cost_usd": 0,
+          "scope": "day",
+          "cap": 0.5,
+          "spent": 1
+        }
+      ],
+      "warnings": [
+        {
+          "ts": "2026-11-29T04:46:04.933Z",
+          "event": "cap_warning",
+          "scope": "day",
+          "fraction": 0.8,
+          "cap": 0.5,
+          "spent_usd": 1,
+          "period": "2026-11-29",
+          "run_id": "6e7c0e6d-4125-4054-87b3-d578a2049d6e",
+          "agent_id": null,
+          "lower_bound": false
+        }
+      ],
+      "stderr": "costcap: warning: day spend $1.0000 is 80% of $0.5 cap (2026-11-29 UTC)\ncostcap: run spend $0.0000\ncostcap: run 6e7c0e6d-4125-4054-87b3-d578a2049d6e calls=0 rejected=0 refused=1 models=0 cost=$0.0000 stopped_by=budget_exceeded:day\n"
+    },
+    {
+      "scenario": "month-cap",
+      "upstreamCalls": 0,
+      "blockedReason": "budget_exceeded",
+      "scope": "month",
+      "statuses": [
+        "429"
+      ],
+      "receiptCount": 2,
+      "reportedCost": 1,
+      "unknownCostCount": 0,
+      "receipts": [
+        {
+          "id": "seed-month",
+          "ts": "2026-11-01T00:00:00.000Z",
+          "cost_usd": 1,
+          "model": "gpt-4o-mini"
+        },
+        {
+          "id": "bd7e77f6-2778-4a61-b57c-f763ddbf387c",
+          "ts": "2026-11-29T04:46:05.690Z",
+          "run_id": "29dd13f6-6c10-45c0-8c02-f97f4b58d97e",
+          "provider": "openai",
+          "path": "/v1/chat/completions",
+          "blocked": true,
+          "reason": "budget_exceeded",
+          "cost_usd": 0,
+          "scope": "month",
+          "cap": 0.5,
+          "spent": 1
+        }
+      ],
+      "warnings": [
+        {
+          "ts": "2026-11-29T04:46:05.509Z",
+          "event": "cap_warning",
+          "scope": "month",
+          "fraction": 0.8,
+          "cap": 0.5,
+          "spent_usd": 1,
+          "period": "2026-11",
+          "run_id": "29dd13f6-6c10-45c0-8c02-f97f4b58d97e",
+          "agent_id": null,
+          "lower_bound": false
+        }
+      ],
+      "stderr": "costcap: warning: month spend $1.0000 is 80% of $0.5 cap (2026-11 UTC)\ncostcap: run spend $0.0000\ncostcap: run 29dd13f6-6c10-45c0-8c02-f97f4b58d97e calls=0 rejected=0 refused=1 models=0 cost=$0.0000 stopped_by=budget_exceeded:month\n"
+    },
+    {
+      "scenario": "unknown-cost",
+      "upstreamCalls": 0,
+      "blockedReason": "unreconciled_receipt",
+      "scope": "accounting",
+      "statuses": [
+        "429"
+      ],
+      "receiptCount": 2,
+      "reportedCost": 0,
+      "unknownCostCount": 1,
+      "receipts": [
+        {
+          "id": "seed-unknown",
+          "ts": "2026-11-29T04:46:04.642Z",
+          "cost_usd": null,
+          "model": "gpt-4o-mini",
+          "reason": "usage_unavailable"
+        },
+        {
+          "id": "8d673aa5-e1ee-4c99-8d16-2d9f4fd2e53e",
+          "ts": "2026-11-29T04:46:06.139Z",
+          "run_id": "f6ecc104-e58c-4618-a456-006884ed7dcc",
+          "provider": "openai",
+          "path": "/v1/chat/completions",
+          "blocked": true,
+          "reason": "unreconciled_receipt",
+          "cost_usd": 0,
+          "scope": "accounting",
+          "cap": 0,
+          "spent": 0
+        }
+      ],
+      "warnings": [],
+      "stderr": "costcap: run spend $0.0000 of $5 cap\ncostcap: run f6ecc104-e58c-4618-a456-006884ed7dcc calls=0 rejected=0 refused=1 models=0 cost=$0.0000\n"
+    },
+    {
+      "scenario": "kill-file",
+      "upstreamCalls": 0,
+      "blockedReason": "killed",
+      "scope": null,
+      "statuses": [
+        "429"
+      ],
+      "receiptCount": 1,
+      "reportedCost": 0,
+      "unknownCostCount": 0,
+      "receipts": [
+        {
+          "id": "41861be7-071e-4cad-99eb-ace71fe27e11",
+          "ts": "2026-11-29T04:46:07.808Z",
+          "run_id": "5f919b06-4ccc-41b5-aa6d-69cceb926583",
+          "provider": "openai",
+          "path": "/v1/chat/completions",
+          "blocked": true,
+          "reason": "killed",
+          "cost_usd": 0,
+          "kill_scope": "project",
+          "kill_file": "/tmp/cc-runaway-hgeS8L/KILL",
+          "note": "synthetic frozen"
+        }
+      ],
+      "warnings": [],
+      "stderr": "costcap: run spend $0.0000\ncostcap: run 5f919b06-4ccc-41b5-aa6d-69cceb926583 calls=0 rejected=0 refused=1 models=0 cost=$0.0000 stopped_by=killed:project\n"
+    },
+    {
+      "scenario": "stream-cap",
+      "upstreamCalls": 1,
+      "blockedReason": "budget_exceeded",
+      "scope": "run",
+      "statuses": [
+        "200",
+        "429"
+      ],
+      "receiptCount": 2,
+      "reportedCost": 0.15,
+      "unknownCostCount": 0,
+      "receipts": [
+        {
+          "id": "8f285170-d1d1-45b4-986b-9883e72990d6",
+          "ts": "2026-11-29T04:46:07.215Z",
+          "run_id": "1159956f-e170-4546-823b-435ea5714fa1",
+          "provider": "openai",
+          "path": "/v1/chat/completions",
+          "status": 200,
+          "blocked": false,
+          "model": "gpt-4o-mini",
+          "cost_usd": 0.15,
+          "input_tokens": 1000000,
+          "output_tokens": 0,
+          "cached_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "cache_write_1h_input_tokens": 0,
+          "pricing_tier": "standard",
+          "table_version": "2026-11-17.3",
+          "table_sha256": "9577dd0801fc0def3086a14ee7d02e72343c4c859c976f2ae4d69b30c618ca4e",
+          "fallback": false,
+          "cost_source": "table"
+        },
+        {
+          "id": "5827a7c0-d244-41b7-8dde-ebf7c3ee2163",
+          "ts": "2026-11-29T04:46:07.250Z",
+          "run_id": "1159956f-e170-4546-823b-435ea5714fa1",
+          "provider": "openai",
+          "path": "/v1/chat/completions",
+          "blocked": true,
+          "reason": "budget_exceeded",
+          "cost_usd": 0,
+          "scope": "run",
+          "cap": 0.1,
+          "spent": 0.15
+        }
+      ],
+      "warnings": [
+        {
+          "ts": "2026-11-29T04:46:07.238Z",
+          "event": "cap_warning",
+          "scope": "run",
+          "fraction": 0.8,
+          "cap": 0.1,
+          "spent_usd": 0.15,
+          "period": "1159956f-e170-4546-823b-435ea5714fa1",
+          "run_id": "1159956f-e170-4546-823b-435ea5714fa1",
+          "agent_id": null,
+          "lower_bound": false
+        }
+      ],
+      "stderr": "costcap: warning: run spend $0.1500 is 80% of $0.1 cap (run 1159956f-e170-4546-823b-435ea5714fa1)\ncostcap: run spend $0.1500 of $0.1 cap\ncostcap: run 1159956f-e170-4546-823b-435ea5714fa1 calls=1 rejected=0 refused=1 models=1 cost=$0.1500 stopped_by=budget_exceeded:run\n"
+    }
+  ]
+}

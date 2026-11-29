@@ -21,7 +21,9 @@ import { validTags } from "../tags.js";
 import { labelAudit, auditCsv, parseAuditRange } from "./audit-log.js";
 import { scrubReceiptPath } from "../receipt-path.js";
 import { DEFAULT_PLANS, entitlementsFor, requireLimit, resolveBillingConfig, retentionCutoff } from "../billing/index.js";
-import { onboardingState } from "./onboarding.js";
+import { onboardingState, dropOff, p50 } from "./onboarding.js";
+import { getStartedPage } from "./get-started.js";
+import { OAUTH_PROVIDERS, resolveOauthProvider, defaultOauthExchange } from "./oauth.js";
 import { hostedAgentVerdict } from "./agent-verdict.js";
 import { assertWebhookTarget, maskAlertSettings, newWebhookSecret, validSlackWebhook, MAX_ALERT_ROUTES, pagerDutyProblem, teamsWebhookProblem, discordWebhookProblem, maskRoutingKey, maskTeamsWebhook, maskDiscordWebhook } from "./delivery.js";
 import { buildMetrics, METRICS_CONTENT_TYPE } from "./metrics.js";
@@ -249,7 +251,8 @@ function metricsTagCaps(rules, receiptsOf, nowMs, bp) {
 export function createHostedServer({ storePath, store: injectedStore, verifyChallenge, sendCode, sendInvite, deliverAlert, deliverDigest,
   now = () => Date.now(), secureCookies = true, origin, turnstileSiteKey = "", bodyLimit = 256_000,
   requestLog = () => {}, billingFactory, stripeEnv = process.env, stripeMode = stripeEnv.COSTCAP_STRIPE_MODE || "test",
-  plans = DEFAULT_PLANS, enforceEntitlements, publicPricing, resolveHost } = {}) {
+  plans = DEFAULT_PLANS, enforceEntitlements, publicPricing, resolveHost,
+  oauthProviders = {}, oauthExchange = defaultOauthExchange } = {}) {
   if ((!storePath && !injectedStore) || !verifyChallenge || !sendCode || !origin) throw new Error("Store, origin, Turnstile verifier and authorized code sender required");
   const store = injectedStore ?? openStore(storePath);
   scrubStoredReceipts(store);
@@ -278,6 +281,39 @@ export function createHostedServer({ storePath, store: injectedStore, verifyChal
     if (!user?.verified) fail(401, "Email verification required");
     return user;
   };
+  // Find or create the verified user for an authenticated email (magic-code or OAuth).
+  // Shared by /auth/verify and the OAuth callback so both paths honour invitations and
+  // the org-first signup rule identically. Must run inside a store.transaction.
+  const resolveLoginUser = (s, email) => {
+    let user = Object.values(s.users).find((u) => u.email === email);
+    if (user) return user;
+    s.invitations ??= {};
+    const invite = Object.values(s.invitations).filter((item) => item.email === email && item.expires > now()).sort((a, b) => b.expires - a.expires)[0];
+    const id = randomUUID();
+    if (invite && ["admin", "viewer"].includes(invite.role) && s.orgs[invite.orgId]) {
+      // Re-check at acceptance: the plan may have lapsed since the invite was issued.
+      // Count current members only, so the invite being redeemed never counts against itself.
+      // A refusal throws, rolling back the whole transaction: no user, no fallback org, invite kept.
+      try {
+        requireLimit(entitlements(s, invite.orgId), "seats", planUsage(s, invite.orgId, now(), { pending: false }).seats, 1, upgradeUrl);
+      } catch (err) {
+        err.message = "This workspace is at its people limit. Ask the owner to upgrade or remove someone, then sign in again to accept the invite.";
+        throw err;
+      }
+      user = { id, email, orgId: invite.orgId, role: invite.role, verified: true };
+      s.users[id] = user;
+      delete s.invitations[invite.id];
+      audit(s, invite.orgId, id, "invitation.accept", invite.id, { role: invite.role });
+    } else {
+      const orgId = randomUUID();
+      s.orgs[orgId] = { id: orgId, name: email.split("@")[1], created: now(), digest: newOrgDigest() };
+      user = { id, email, orgId, role: "owner", verified: true };
+      s.users[id] = user;
+      audit(s, orgId, id, "org.create", orgId);
+    }
+    return user;
+  };
+  const sessionCookie = (sessionToken) => `costcap_session=${sessionToken}; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400${secureCookies ? "; Secure" : ""}`;
   // Issue #203: a human route accepts a session or an org API key (`cck_`).
   const member = (s, req) => { const raw = bearerApiKey(req); return raw ? apiKeyPrincipal(findApiKey(s, raw, now())) : sessionUser(s, req); };
   const memberAdmin = (s, req) => { const u = member(s, req); if (!["owner", "admin"].includes(u.role)) fail(403, "Admin role required"); return u; };
@@ -367,6 +403,54 @@ export function createHostedServer({ storePath, store: injectedStore, verifyChal
         const ui = uiResponse(path, turnstileSiteKey, origin, Boolean(billing) && stripeMode !== "test", stripeMode, { publicPricing: pricingPublic, plans, checkout: Boolean(billing), host: req.headers.host });
         if (ui) return res.writeHead(200, ui.headers).end(req.method === "HEAD" ? undefined : ui.body);
       }
+      // Issue #323: guided onboarding checklist (resumable; serves sign-in options when signed out).
+      if (req.method === "GET" && path === "/get-started") {
+        const providers = Object.keys(OAUTH_PROVIDERS).map((id) => ({ id, label: OAUTH_PROVIDERS[id].label, configured: Boolean(resolveOauthProvider(oauthProviders, id)) }));
+        const page = getStartedPage({ providers });
+        return res.writeHead(200, page.headers).end(req.method === "HEAD" ? undefined : page.body);
+      }
+      // Issue #323: OAuth one-click signup. Unconfigured provider → "Coming soon", never a token form.
+      const oauthStart = /^\/auth\/oauth\/([a-z]+)$/.exec(path);
+      if (req.method === "GET" && oauthStart) {
+        const provider = oauthStart[1];
+        const cfg = resolveOauthProvider(oauthProviders, provider);
+        if (!cfg) return res.writeHead(302, { location: `/get-started?oauth=coming-soon&provider=${encodeURIComponent(provider)}` }).end();
+        const state = token();
+        store.transaction((s) => { s.oauthStates ??= {}; s.oauthStates[hashToken(state)] = { provider, expires: now() + 600_000 }; });
+        const url = new URL(cfg.authorizeUrl);
+        url.searchParams.set("client_id", cfg.clientId);
+        url.searchParams.set("redirect_uri", `${origin}/auth/oauth/${provider}/callback`);
+        url.searchParams.set("scope", cfg.scope);
+        url.searchParams.set("state", state);
+        url.searchParams.set("response_type", "code");
+        return res.writeHead(302, { location: url.toString() }).end();
+      }
+      const oauthCb = /^\/auth\/oauth\/([a-z]+)\/callback$/.exec(path);
+      if (req.method === "GET" && oauthCb) {
+        const provider = oauthCb[1];
+        const cfg = resolveOauthProvider(oauthProviders, provider);
+        const qs = new URL(req.url, origin).searchParams;
+        const code = qs.get("code");
+        const state = qs.get("state");
+        const stateOk = Boolean(cfg && state && store.read((s) => { const r = s.oauthStates?.[hashToken(state)]; return r && r.provider === provider && r.expires > now(); }));
+        if (!cfg || !code || !stateOk) return res.writeHead(302, { location: "/get-started?oauth=error" }).end();
+        store.transaction((s) => { if (s.oauthStates) delete s.oauthStates[hashToken(state)]; });
+        let email;
+        try {
+          const result = await oauthExchange({ provider, code, redirectUri: `${origin}/auth/oauth/${provider}/callback`, config: cfg });
+          email = typeof result?.email === "string" ? result.email.toLowerCase().trim() : "";
+        } catch { return res.writeHead(302, { location: "/get-started?oauth=error" }).end(); }
+        if (!/^[^\s@]{1,100}@[^\s@]{1,150}\.[^\s@]{2,40}$/.test(email)) return res.writeHead(302, { location: "/get-started?oauth=error" }).end();
+        const sessionToken = token();
+        try {
+          store.transaction((s) => {
+            const user = resolveLoginUser(s, email);
+            s.sessions[hashToken(sessionToken)] = { userId: user.id, expires: now() + 24 * 3600_000 };
+            audit(s, user.orgId, user.id, "auth.oauth", provider);
+          });
+        } catch { return res.writeHead(302, { location: "/get-started?oauth=error" }).end(); }
+        return res.writeHead(302, { location: "/get-started", "set-cookie": sessionCookie(sessionToken) }).end();
+      }
       if (req.method === "GET" && path === "/health") return json(200, { status: "ok", product: "CostCap", beta: true, billing: billing ? "enabled" : "disabled", persistence: store.mode ?? "single-process-file", ...(store.healthy && !store.healthy() ? { datastore: "degraded" } : {}), version: VERSION, sha: process.env.COSTCAP_GIT_SHA || null });
       if (req.method === "GET" && path === "/api/health/stripe") {
         await billingReady;
@@ -418,38 +502,12 @@ export function createHostedServer({ storePath, store: injectedStore, verifyChal
           challenge.attempts++;
           if (challenge.code !== hashToken(String(body.code ?? ""))) return { error: "Wrong code" };
           delete s.challenges[challengeHash];
-          let user = Object.values(s.users).find((u) => u.email === challenge.email);
-          if (!user) {
-            s.invitations ??= {};
-            const invite = Object.values(s.invitations).filter((item) => item.email === challenge.email && item.expires > now()).sort((a, b) => b.expires - a.expires)[0];
-            const id = randomUUID();
-            if (invite && ["admin", "viewer"].includes(invite.role) && s.orgs[invite.orgId]) {
-              // Re-check at acceptance: the plan may have lapsed since the invite was issued.
-              // Count current members only, so the invite being redeemed never counts against itself.
-              // A refusal throws, rolling back the whole transaction: no user, no fallback org, invite kept.
-              try {
-                requireLimit(entitlements(s, invite.orgId), "seats", planUsage(s, invite.orgId, now(), { pending: false }).seats, 1, upgradeUrl);
-              } catch (err) {
-                err.message = "This workspace is at its people limit. Ask the owner to upgrade or remove someone, then sign in again to accept the invite.";
-                throw err;
-              }
-              user = { id, email: challenge.email, orgId: invite.orgId, role: invite.role, verified: true };
-              s.users[id] = user;
-              delete s.invitations[invite.id];
-              audit(s, invite.orgId, id, "invitation.accept", invite.id, { role: invite.role });
-            } else {
-              const orgId = randomUUID();
-              s.orgs[orgId] = { id: orgId, name: challenge.email.split("@")[1], created: now(), digest: newOrgDigest() };
-              user = { id, email: challenge.email, orgId, role: "owner", verified: true };
-              s.users[id] = user;
-              audit(s, orgId, id, "org.create", orgId);
-            }
-          }
+          const user = resolveLoginUser(s, challenge.email);
           s.sessions[hashToken(sessionToken)] = { userId: user.id, expires: now() + 24 * 3600_000 };
           return { id: user.id, orgId: user.orgId, role: user.role };
         });
         if (result.error) fail(401, result.error);
-        return json(200, result, { "set-cookie": `costcap_session=${sessionToken}; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400${secureCookies ? "; Secure" : ""}` });
+        return json(200, result, { "set-cookie": sessionCookie(sessionToken) });
       }
       if (path === "/auth/logout" && req.method === "POST") {
         store.transaction((s) => {
@@ -458,6 +516,42 @@ export function createHostedServer({ storePath, store: injectedStore, verifyChal
           delete s.sessions[hashToken(cookie)];
         });
         return json(200, { ok: true }, { "set-cookie": "costcap_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0" });
+      }
+      // Issue #323: onboarding guide controls. Session-only; an API key never drives the UI guide.
+      if (path === "/v1/onboarding/skip" && req.method === "POST") {
+        sessionOnly(req);
+        const result = store.transaction((s) => {
+          const u = sessionUser(s, req);
+          const rec = (s.users[u.id].onboarding ??= {});
+          rec.skipped = body.skipped !== false;
+          return { skipped: rec.skipped };
+        });
+        return json(200, result);
+      }
+      if (path === "/v1/onboarding/dismiss" && req.method === "POST") {
+        sessionOnly(req);
+        const result = store.transaction((s) => {
+          const u = sessionUser(s, req);
+          const rec = (s.users[u.id].onboarding ??= {});
+          rec.dismissed = true;
+          rec.skipped = false;
+          return { dismissed: true };
+        });
+        return json(200, result);
+      }
+      if (path === "/v1/onboarding/event" && req.method === "POST") {
+        sessionOnly(req);
+        const step = typeof body.step === "string" ? body.step : null;
+        const event = ["view", "advance", "first_value"].includes(body.event) ? body.event : "view";
+        if (!step) fail(400, "step required");
+        store.transaction((s) => {
+          const u = sessionUser(s, req);
+          s.onboardingEvents ??= [];
+          s.onboardingEvents.push({ orgId: u.orgId, userId: u.id, step, event, ts: now() });
+          // Bound the log so it can never grow without limit on the shared host.
+          if (s.onboardingEvents.length > 20000) s.onboardingEvents.splice(0, s.onboardingEvents.length - 20000);
+        });
+        return json(200, { ok: true });
       }
       // Issue #203: a valid key records last use before the route runs (reads use a snapshot).
       const rawKey = bearerApiKey(req);
@@ -666,8 +760,19 @@ export function createHostedServer({ storePath, store: injectedStore, verifyChal
         }).end(csv.body);
       }
       if (path === "/v1/fleet" && req.method === "GET") {
+        // Issue #323: stamp first-value timing for the signed-in user (p50 target < 120s).
+        // startedAt is the first authenticated dashboard view; firstValueAt is the first time
+        // a receipt exists for the org. API-key principals (no s.users row) are not stamped.
+        store.transaction((s) => {
+          const u = member(s, req);
+          if (!s.users[u.id]) return;
+          const rec = (s.users[u.id].onboarding ??= {});
+          rec.startedAt ??= now();
+          if (!rec.firstValueAt && Object.values(s.receipts).some((r) => r.orgId === u.orgId)) rec.firstValueAt = now();
+        });
         return json(200, store.read((s) => {
           const u = member(s, req);
+          const onboardingRec = s.users[u.id]?.onboarding ?? {};
           return { agents: Object.values(s.agents).filter((a) => a.orgId === u.orgId).map(({ hash, ...a }) => ({ ...a, spend: spendSummary(Object.values(s.receipts).filter((r) => r.agentId === a.id), now(), orgPeriod(s, u.orgId)), ...(a.policy?.modelCaps?.length ? { modelCapSpend: modelCapStatus(orgAgentReceipts(s, u.orgId, a.id), a.policy.modelCaps, now(), orgPeriod(s, u.orgId)) } : {}), outcomes: agentOutcomes(s, u.orgId, a.id) })),
             budget_period: { ...orgPeriod(s, u.orgId) },
             receipts: visibleReceipts(s, u.orgId),
@@ -681,7 +786,24 @@ export function createHostedServer({ storePath, store: injectedStore, verifyChal
               tokensIssued: s.audit.filter((e) => e.org_id === u.orgId && e.action === "enrollment.issue").length,
               agents: Object.values(s.agents).filter((a) => a.orgId === u.orgId).length,
               receipts: Object.values(s.receipts).filter((r) => r.orgId === u.orgId).length,
+              skipped: onboardingRec.skipped,
+              dismissed: onboardingRec.dismissed,
             }) };
+        }));
+      }
+      // Issue #323: onboarding funnel metrics for the org (drop-off per step + first-value p50).
+      if (path === "/v1/onboarding/metrics" && req.method === "GET") {
+        return json(200, store.read((s) => {
+          const u = memberAdmin(s, req);
+          const events = (s.onboardingEvents ?? []).filter((e) => e.orgId === u.orgId);
+          const durations = Object.values(s.users)
+            .filter((user) => user.orgId === u.orgId && user.onboarding?.startedAt && user.onboarding?.firstValueAt && user.onboarding.firstValueAt >= user.onboarding.startedAt)
+            .map((user) => user.onboarding.firstValueAt - user.onboarding.startedAt);
+          const median = p50(durations);
+          return {
+            dropOff: dropOff(events),
+            firstValue: { count: durations.length, p50Ms: median, p50UnderTargetMs: 120_000, meetsTarget: median === null ? null : median < 120_000 },
+          };
         }));
       }
       if (path === "/v1/invitations" && req.method === "POST") {

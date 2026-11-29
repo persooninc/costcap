@@ -30,6 +30,14 @@ const deliverAlert = createOrgAlertRouter({ emailKey, emailFrom: from, dashboard
 const databaseUrl = process.env.COSTCAP_DATABASE_URL || "";
 if (databaseUrl && !/^postgres(ql)?:\/\//.test(databaseUrl)) throw new Error("COSTCAP_DATABASE_URL must be a postgres:// URL");
 const store = databaseUrl ? await openPostgresStore({ connectionString: databaseUrl }) : undefined;
+// Issue #323: OAuth one-click signup. Provider apps are owner/ops (owner-ops: Master): set
+// COSTCAP_OAUTH_<PROVIDER>_CLIENT_ID/_CLIENT_SECRET to light a provider up. A provider with
+// no configured app stays "Coming soon" in the UI — never a token-paste form.
+const oauthProviders = Object.fromEntries(["github", "google"].map((p) => {
+  const clientId = process.env[`COSTCAP_OAUTH_${p.toUpperCase()}_CLIENT_ID`];
+  const clientSecret = process.env[`COSTCAP_OAUTH_${p.toUpperCase()}_CLIENT_SECRET`];
+  return clientId && clientSecret ? [p, { clientId, clientSecret }] : [p, {}];
+}));
 const { server, evaluateFleetAlerts, purgeExpiredReceipts, runDigests, billingReady } = createHostedServer({
   origin,
   store,
@@ -60,6 +68,7 @@ const { server, evaluateFleetAlerts, purgeExpiredReceipts, runDigests, billingRe
     await sendEmail({ to: [email], subject: "CostCap organization invitation", text: `You were invited to the ${orgName} CostCap organization as ${role}. Sign in with this email address. The invitation expires in 7 days. If you did not expect it, ignore it. Guardrails, not guarantees.` });
   },
   deliverAlert,
+  oauthProviders,
   // Issue #224: weekly digest to each org's own alert destinations.
   deliverDigest: createDigestDelivery({ emailKey, emailFrom: from }),
   requestLog: (line) => process.stderr.write(`${line}\n`),
