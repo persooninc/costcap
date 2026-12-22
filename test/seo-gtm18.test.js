@@ -56,3 +56,22 @@ test('apex answers only its own paths; app-only paths are not served there', () 
   assert.ok(isApexHost('www.costcap.dev:443'));
   assert.ok(!isApexHost('app.costcap.dev'));
 });
+
+test('apex pricing buttons go to the app sign-in, not back to the marketing root', () => {
+  const pricing = (host) => uiResponse('/pricing', '', APP, true, 'live', { host, publicPricing: true }).body;
+  const onApex = pricing('costcap.dev');
+  for (const href of [`${APP}/?plan=workspace#plan`, `${APP}/?plan=team#plan`, `${APP}/#login`, `${APP}/cli`]) {
+    assert.ok(onApex.includes(`class="cta" href="${href}"`), href);
+  }
+  assert.ok(onApex.includes(`<a href="${APP}/">Hosted workspace</a>`));
+  assert.doesNotMatch(onApex, /class="cta" href="\//, 'no relative buy link on the apex');
+  assert.ok(pricing('app.costcap.dev').includes('class="cta" href="/?plan=workspace#plan"'), 'the app keeps same-origin links');
+});
+
+test('apex structured data sits in a script tag, never as visible text', () => {
+  const { body } = apex('/');
+  const blocks = [...body.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
+  assert.equal(blocks.length, 1);
+  assert.equal(JSON.parse(blocks[0][1])['@context'], 'https://schema.org');
+  assert.doesNotMatch(body.replace(/<script[\s\S]*?<\/script>/g, ''), /schema\.org/);
+});
